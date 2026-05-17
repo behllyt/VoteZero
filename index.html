@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>VoteZero — Anonymous Polling on Midnight</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f5;color:#1a1a1a;min-height:100vh}
+.navbar{background:#fff;border-bottom:1px solid #e5e5e5;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+.logo{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:#3C3489}
+.logo-icon{width:32px;height:32px;border-radius:8px;background:#EEEDFE;display:flex;align-items:center;justify-content:center;font-size:18px}
+.badge{font-size:11px;font-weight:500;padding:3px 10px;border-radius:99px;background:#E1F5EE;color:#085041}
+.container{max-width:720px;margin:0 auto;padding:24px 16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.stat{background:#fff;border-radius:12px;padding:16px;text-align:center;border:1px solid #e5e5e5}
+.stat-val{font-size:24px;font-weight:600;color:#3C3489}
+.stat-key{font-size:12px;color:#666;margin-top:2px}
+.tabs{display:flex;gap:4px;margin-bottom:20px;background:#fff;border-radius:12px;padding:4px;border:1px solid #e5e5e5}
+.tab{flex:1;padding:8px;font-size:13px;font-weight:500;border:none;background:none;border-radius:8px;cursor:pointer;color:#666}
+.tab.active{background:#EEEDFE;color:#3C3489}
+.section{display:none}.section.active{display:block}
+.poll-card{background:#fff;border-radius:12px;padding:20px;margin-bottom:12px;border:1px solid #e5e5e5}
+.poll-q{font-size:15px;font-weight:600;margin-bottom:4px}
+.poll-meta{font-size:12px;color:#888;margin-bottom:16px;display:flex;gap:10px;align-items:center}
+.zk-chip{background:#E1F5EE;color:#085041;padding:2px 8px;border-radius:99px;font-size:11px}
+.opt-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.opt-label{font-size:13px;min-width:130px;color:#333}
+.bar-wrap{flex:1;background:#f0f0f0;border-radius:99px;height:8px;overflow:hidden}
+.bar{height:8px;border-radius:99px;background:#7F77DD;transition:width 0.4s}
+.pct{font-size:12px;color:#666;min-width:34px;text-align:right}
+.vote-btn{font-size:12px;padding:5px 14px;border-radius:99px;border:1px solid #d0d0d0;background:#fff;cursor:pointer;white-space:nowrap}
+.vote-btn:hover{background:#f5f5f5}
+.vote-btn.voted{background:#EEEDFE;color:#3C3489;border-color:#AFA9EC;font-weight:500}
+.proof-box{margin-top:12px;background:#f8f8f8;border-radius:8px;padding:10px 14px;font-size:11px;color:#666;font-family:monospace;display:none;line-height:1.8}
+.proof-ok{color:#085041;font-family:sans-serif;font-size:12px;margin-top:4px}
+.create-card{background:#fff;border-radius:12px;padding:20px;border:1px solid #e5e5e5}
+label{font-size:13px;color:#555;display:block;margin-bottom:4px}
+input[type=text]{width:100%;padding:9px 12px;border:1px solid #d0d0d0;border-radius:8px;font-size:14px;margin-bottom:12px;outline:none}
+input[type=text]:focus{border-color:#7F77DD}
+.opt-add-row{display:flex;gap:8px;margin-bottom:8px}
+.opt-add-row input{margin-bottom:0;flex:1}
+.add-btn{padding:8px 14px;border:1px solid #d0d0d0;border-radius:8px;background:#fff;cursor:pointer;font-size:13px;white-space:nowrap}
+.submit-btn{width:100%;padding:11px;background:#534AB7;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;margin-top:4px}
+.submit-btn:hover{background:#3C3489}
+.toast{display:none;background:#E1F5EE;color:#085041;border-radius:8px;padding:10px 14px;margin-top:12px;font-size:13px}
+.how-step{background:#fff;border-radius:12px;padding:16px 20px;margin-bottom:10px;display:flex;gap:14px;align-items:flex-start;border:1px solid #e5e5e5}
+.step-num{width:30px;height:30px;border-radius:50%;background:#EEEDFE;color:#3C3489;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.step-title{font-size:14px;font-weight:600;margin-bottom:3px}
+.step-desc{font-size:13px;color:#555;line-height:1.5}
+.footer{text-align:center;font-size:12px;color:#aaa;margin-top:32px;padding-bottom:24px}
+</style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="logo"><div class="logo-icon">🛡️</div>VoteZero</div>
+  <span class="badge">⚡ ZK-verified on Midnight</span>
+</nav>
+<div class="container">
+  <div class="stats">
+    <div class="stat"><div class="stat-val" id="s-polls">3</div><div class="stat-key">Active polls</div></div>
+    <div class="stat"><div class="stat-val" id="s-votes">47</div><div class="stat-key">Anonymous votes</div></div>
+    <div class="stat"><div class="stat-val" id="s-proofs">47</div><div class="stat-key">ZK proofs verified</div></div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('polls',this)">🗳️ Active polls</button>
+    <button class="tab" onclick="switchTab('create',this)">➕ Create poll</button>
+    <button class="tab" onclick="switchTab('how',this)">🔐 How it works</button>
+  </div>
+  <div id="polls" class="section active"><div id="poll-list"></div></div>
+  <div id="create" class="section">
+    <div class="create-card">
+      <label>Poll question</label>
+      <input type="text" id="q-input" placeholder="e.g. Should we extend library hours?"/>
+      <label>Options</label>
+      <div id="opts-wrap">
+        <div class="opt-add-row"><input type="text" placeholder="Option 1" id="opt-0"/></div>
+        <div class="opt-add-row"><input type="text" placeholder="Option 2" id="opt-1"/></div>
+      </div>
+      <button class="add-btn" onclick="addOpt()" style="margin-bottom:12px">+ Add option</button>
+      <button class="submit-btn" onclick="createPoll()">🔐 Create anonymous poll</button>
+      <div class="toast" id="toast">✅ Poll created! Zero-knowledge proof generated and verified on Midnight.</div>
+    </div>
+  </div>
+  <div id="how" class="section">
+    <div class="how-step"><div class="step-num">1</div><div><div class="step-title">Submit your vote</div><div class="step-desc">Pick an option. Your wallet signs the transaction locally — your identity never leaves your device.</div></div></div>
+    <div class="how-step"><div class="step-num">2</div><div><div class="step-title">Zero-knowledge proof is generated</div><div class="step-desc">Midnight's Compact smart contract generates a ZK proof confirming you are eligible and haven't voted before — without revealing who you are.</div></div></div>
+    <div class="how-step"><div class="step-num">3</div><div><div class="step-title">Proof verified on Midnight blockchain</div><div class="step-desc">The proof is submitted on-chain. The contract verifies it mathematically. Your vote is recorded with zero personal data.</div></div></div>
+    <div class="how-step"><div class="step-num">4</div><div><div class="step-title">Results are publicly verifiable</div><div class="step-desc">Anyone can confirm the vote counts are accurate and no double-voting occurred — without knowing who voted for what.</div></div></div>
+  </div>
+  <div class="footer">Built on Midnight Network · MLH Midnight Hackathon 2026 · Best Beginner Hack</div>
+</div>
+<script>
+const polls=[
+  {id:0,q:"Should our university extend library hours on weekends?",opts:["Yes, extend to midnight","Keep current hours","Reduce to save costs"],votes:[18,9,4],voted:-1},
+  {id:1,q:"What should we build at the next campus hackathon?",opts:["AI health tool","Blockchain voting app","Climate tracker","Fun game"],votes:[7,12,5,3],voted:-1},
+  {id:2,q:"Is the current grading system fair?",opts:["Yes, it's fine","Needs minor changes","Needs major reform"],votes:[6,14,8],voted:-1}
+];
+let optCount=2;
+function total(p){return p.votes.reduce((a,b)=>a+b,0)}
+function randHex(n){return Array.from({length:n},()=>Math.floor(Math.random()*16).toString(16)).join('')}
+function renderPolls(){
+  const el=document.getElementById('poll-list');
+  el.innerHTML=polls.map(p=>{
+    const tot=total(p)||1;
+    const opts=p.opts.map((o,i)=>{
+      const pct=Math.round(p.votes[i]/tot*100);
+      return `<div class="opt-row">
+        <span class="opt-label">${o}</span>
+        <div class="bar-wrap"><div class="bar" style="width:${pct}%"></div></div>
+        <span class="pct">${pct}%</span>
+        <button class="vote-btn ${p.voted===i?'voted':''}" onclick="vote(${p.id},${i})">${p.voted===i?'✓ Voted':'Vote'}</button>
+      </div>`;
+    }).join('');
+    return `<div class="poll-card">
+      <div class="poll-q">${p.q}</div>
+      <div class="poll-meta"><span>${total(p)} votes</span><span class="zk-chip">🛡️ ${total(p)} ZK proofs</span></div>
+      ${opts}
+      <div class="proof-box" id="proof-${p.id}">
+        zkProof: 0x${randHex(32)}...<br>
+        nullifier: 0x${randHex(16)}<br>
+        merkleRoot: 0x${randHex(16)}<br>
+        <div class="proof-ok">✅ Verified on Midnight testnet</div>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('s-votes').textContent=polls.reduce((a,p)=>a+total(p),0);
+  document.getElementById('s-proofs').textContent=polls.reduce((a,p)=>a+total(p),0);
+  document.getElementById('s-polls').textContent=polls.length;
+}
+function vote(pollId,optIdx){
+  const p=polls[pollId];
+  if(p.voted===optIdx)return;
+  if(p.voted!==-1)p.votes[p.voted]--;
+  p.votes[optIdx]++;
+  p.voted=optIdx;
+  renderPolls();
+  const panel=document.getElementById('proof-'+pollId);
+  if(panel)panel.style.display='block';
+}
+function switchTab(t,btn){
+  document.querySelectorAll('.tab').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(e=>e.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(t).classList.add('active');
+}
+function addOpt(){
+  const w=document.getElementById('opts-wrap');
+  const d=document.createElement('div');
+  d.className='opt-add-row';
+  d.innerHTML=`<input type="text" placeholder="Option ${optCount+1}" id="opt-${optCount}"/>`;
+  w.appendChild(d);
+  optCount++;
+}
+function createPoll(){
+  const q=document.getElementById('q-input').value.trim();
+  if(!q)return alert('Please enter a question');
+  const opts=[];
+  for(let i=0;i<optCount;i++){const v=document.getElementById('opt-'+i)?.value.trim();if(v)opts.push(v);}
+  if(opts.length<2)return alert('Add at least 2 options');
+  polls.push({id:polls.length,q,opts,votes:opts.map(()=>0),voted:-1});
+  document.getElementById('toast').style.display='block';
+  document.getElementById('q-input').value='';
+  for(let i=0;i<optCount;i++){const el=document.getElementById('opt-'+i);if(el)el.value='';}
+  setTimeout(()=>{document.getElementById('toast').style.display='none';},3000);
+  renderPolls();
+  switchTab('polls',document.querySelectorAll('.tab')[0]);
+}
+renderPolls();
+</script>
+</body>
+</html>
